@@ -1,10 +1,10 @@
-"""Опциональный роутер FastAPI; импорт для сохранения независимости ядра фреймворка."""
+"""Дополнительный роутер FastAPI. Отложенный импорт сохраняет независимость ядра от фреймворка."""
+
 from __future__ import annotations
 from .contracts import Amount, Model, Scenario
 from .engine import analyze
 from .scenarios import compare_scenario
 from pydantic import BaseModel
-
 
 class AnalyzeRequest(BaseModel):
     model: Model
@@ -12,13 +12,11 @@ class AnalyzeRequest(BaseModel):
     demand: int | None = None
     optimistic_lead_time: bool = False
 
-
 class CompareRequest(BaseModel):
     model: Model
     scenario: Scenario
     takt_seconds: Amount | None = None
     demand: int | None = None
-
 
 def create_router():
     from fastapi import APIRouter, HTTPException

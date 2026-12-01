@@ -30,6 +30,11 @@ export function errorMessage(error: unknown): string {
 }
 
 export const api = {
+  // Расширенное планирование использует тот же клиент и токен авторизации.
+  async planningAnalyze(body: unknown) { const { data } = await client.post('/planning/analyze', body, { timeout: 65000 }); return data },
+  async planningCompare(body: unknown) { const { data } = await client.post('/planning/compare', body, { timeout: 65000 }); return data },
+  async planningRuns() { const { data } = await client.get('/planning/runs'); return data },
+  async planningRun(id: string) { const { data } = await client.get(`/planning/runs/${id}`); return data },
   async login(login: string, password: string) { const { data } = await client.post<AuthToken>('/auth/login', { login, password }); return data },
   async setup(login: string, password: string) { const { data } = await client.post<AuthToken>('/auth/setup', { login, password }); return data },
   async me() { const { data } = await client.get<CurrentUser>('/auth/me'); return data },

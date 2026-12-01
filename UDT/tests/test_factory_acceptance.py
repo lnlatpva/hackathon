@@ -4,7 +4,6 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
-
 def factory_control_case():
     source_file = Path(__file__).resolve().parents[1] / 'examples' / 'factory_confirmed.json'
     documentary = json.loads(source_file.read_text())
@@ -66,7 +65,6 @@ def factory_control_case():
         ],
     }
     return graph, request, scenario
-
 
 def test_factory_control_case_matches_specification(client, admin):
     graph, request, scenario = factory_control_case()

@@ -1,0 +1,142 @@
+{
+  "model": {
+    "id": "workshop",
+    "name": "Мастерская",
+    "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+    "period_seconds": 600,
+    "currency": "RUB",
+    "fixed_cost": 0,
+    "items": [
+      {
+        "id": "wood",
+        "name": "Заготовка",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "unit": "шт.",
+        "consumption_cost": 100,
+        "inventory_value": 100
+      },
+      {
+        "id": "chair",
+        "name": "Стул",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "unit": "шт.",
+        "consumption_cost": 0,
+        "inventory_value": 200
+      },
+      {
+        "id": "shelf",
+        "name": "Полка",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "unit": "шт.",
+        "consumption_cost": 0,
+        "inventory_value": 100
+      }
+    ],
+    "locations": [
+      {
+        "id": "shop",
+        "name": "Цех",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики"
+      }
+    ],
+    "stocks": [
+      {
+        "id": "wood-stock",
+        "name": "Деревянные заготовки",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "location_id": "shop",
+        "item_id": "wood",
+        "initial": 8,
+        "supply": 0
+      }
+    ],
+    "resources": [
+      {
+        "id": "worker",
+        "name": "Работник",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "kind": "labor",
+        "quantity": 1,
+        "cost_per_unit_per_period": 200
+      }
+    ],
+    "operations": [
+      {
+        "id": "chairs",
+        "name": "Изготовление стульев",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "location_id": "shop",
+        "inputs": [
+          {
+            "item_id": "wood",
+            "quantity": 2
+          }
+        ],
+        "outputs": [
+          {
+            "item_id": "chair",
+            "quantity": 1
+          }
+        ],
+        "cycle_seconds": 100,
+        "work": [
+          {
+            "resource_id": "worker",
+            "seconds": 100
+          }
+        ],
+        "cost_per_cycle": 0
+      },
+      {
+        "id": "shelves",
+        "name": "Изготовление полок",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "location_id": "shop",
+        "inputs": [
+          {
+            "item_id": "wood",
+            "quantity": 1
+          }
+        ],
+        "outputs": [
+          {
+            "item_id": "shelf",
+            "quantity": 1
+          }
+        ],
+        "cycle_seconds": 60,
+        "work": [
+          {
+            "resource_id": "worker",
+            "seconds": 60
+          }
+        ],
+        "cost_per_cycle": 0
+      }
+    ],
+    "orders": [
+      {
+        "id": "chairs-order",
+        "name": "Стулья",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "item_id": "chair",
+        "location_id": "shop",
+        "demand": 4,
+        "price": 450
+      },
+      {
+        "id": "shelves-order",
+        "name": "Полки",
+        "source": "Синтетический сценарий для проверки; не результаты замеров фабрики",
+        "item_id": "shelf",
+        "location_id": "shop",
+        "demand": 4,
+        "price": 220
+      }
+    ],
+    "inventory_complete": true,
+    "source_kind": "synthetic"
+  },
+  "objective": "max_profit",
+  "integer_batches": true
+}

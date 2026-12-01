@@ -1,7 +1,7 @@
 """Проверки безопасного старта API при временной недоступности БД."""
+
 from sqlalchemy.exc import OperationalError
 from app import main
-
 
 def test_database_startup_retries_transient_connection_failure(monkeypatch):
     real_create_all = main.Base.metadata.create_all
@@ -20,7 +20,6 @@ def test_database_startup_retries_transient_connection_failure(monkeypatch):
     assert app
     assert len(attempts) == 2
     assert pauses == [2]
-
 
 def test_database_startup_does_not_hide_other_errors(monkeypatch):
     def invalid_schema(_engine):

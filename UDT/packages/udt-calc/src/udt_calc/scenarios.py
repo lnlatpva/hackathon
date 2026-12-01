@@ -1,17 +1,16 @@
-"""вная ручная корректировка числовых значений с сохранением истории изменений (аудитом). Без изменения исходной модели."""
+"""Ручная корректировка числовых параметров с аудитом. Исходная модель не изменяется."""
+
 from __future__ import annotations
 import hashlib
 import json
 from decimal import Decimal
-
 from .contracts import (Amount, Model, Scenario, ScenarioComparison, Source, SourceKind, Override)
 from .engine import analyze
-
 
 class ScenarioError(ValueError):
     pass
 
-
+# Белый список разрешённых полей: нельзя менять идентификаторы и произвольные атрибуты.
 _ALLOWED: dict[str, dict[str, str]] = {
     "node": {
         "processing_seconds": "amount", "available_seconds": "amount",
@@ -23,12 +22,10 @@ _ALLOWED: dict[str, dict[str, str]] = {
     "resource_use": {"work_seconds_per_output": "amount"},
 }
 
-
 def hash_model(model: Model) -> str:
     payload = json.dumps(model.model_dump(mode="json"), sort_keys=True, ensure_ascii=False,
                          separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
-
 
 def apply_scenario(model: Model, scenario: Scenario) -> Model:
     if scenario.base_model_id != model.id:
@@ -71,9 +68,9 @@ def apply_scenario(model: Model, scenario: Scenario) -> Model:
         matches[0][change.field] = new
     return Model.model_validate(raw)
 
-
 def compare_scenario(model: Model, scenario: Scenario, *,
                      takt_seconds: Amount | None = None, demand: int | None = None) -> ScenarioComparison:
+    # Хеш позволяет убедиться, что расчёт сценария не изменил исходную модель.
     before = hash_model(model)
     changed = apply_scenario(model, scenario)
     base = analyze(model, takt_seconds=takt_seconds, demand=demand)

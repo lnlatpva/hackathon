@@ -1,4 +1,9 @@
-"""Небольшой бэкенд на FastAPI для одной организации (для направления «А» хакатона)."""
+"""Сервер FastAPI для моделирования производства одной организации.
+
+Интеграция с ERP/MES, событийная симуляция и многопользовательское
+администрирование нескольких организаций не входят в текущую реализацию.
+Опубликованные версии и завершённые расчёты нельзя редактировать.
+"""
 
 import hashlib
 import json
@@ -8,7 +13,6 @@ import logging
 from time import sleep
 from typing import Annotated, Literal
 from uuid import uuid4
-
 import jwt
 from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,19 +23,18 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from udt_calc import Amount, Model, Override, Scenario as CoreScenario, apply_scenario, validate_graph
 from udt_calc.scenarios import ScenarioError
-
 from .calc import ALGORITHM_VERSION, CalculationRequest, calculate
 from .db import Base, Calculation, ProductionModel, Scenario, User, connect
 from .security import hash_password, token, user_id_from_token, verify_password
+# Импорт регистрирует таблицу расширенных расчётов до создания схемы БД.
+from .planning_api import register_planning_routes
 
 ROLE = Literal['administrator', 'technologist', 'manager', 'observer']
 STATE = Literal['current', 'ideal', 'target']
 bearer = HTTPBearer(auto_error=False)
 
-
 class Strict(BaseModel):
     model_config = ConfigDict(extra='forbid')
-
 
 class SetupIn(Strict):
     login: str = Field(min_length=3, max_length=120)
@@ -40,7 +43,6 @@ class SetupIn(Strict):
     @field_validator('login')
     @classmethod
     def validate_login(cls, value: str) -> str:
-
         # Имена пользователей нормализуем одинаково при создании и входе.
         normalized = value.strip().lower()
         if not re.fullmatch(r'[a-z0-9_.-]{3,120}', normalized):
@@ -54,10 +56,8 @@ class SetupIn(Strict):
             raise ValueError('Пароль не может состоять только из пробелов')
         return value
 
-
 class UserIn(SetupIn):
     role: ROLE
-
 
 class LoginIn(Strict):
     login: str = Field(min_length=1, max_length=120)
@@ -68,7 +68,6 @@ class LoginIn(Strict):
     def normalize_login(cls, value: str) -> str:
         return value.strip().lower()
 
-
 class ModelIn(Strict):
     name: str = Field(min_length=1, max_length=220)
     state_type: STATE = 'current'
@@ -78,13 +77,11 @@ class ModelIn(Strict):
     @field_validator('name')
     @classmethod
     def nonblank_name(cls, value: str) -> str:
-
         # Pydantic min_length допускает строку из пробелов: это отдельная проверка.
         normalized = value.strip()
         if not normalized:
             raise ValueError('Название модели не может быть пустым')
         return normalized
-
 
 class ModelUpdate(Strict):
     name: str = Field(min_length=1, max_length=220)
@@ -101,10 +98,8 @@ class ModelUpdate(Strict):
             raise ValueError('Название модели не может быть пустым')
         return normalized
 
-
 class ModelDeleteConfirmation(Strict):
     confirm_name: str = Field(min_length=1, max_length=220)
-
 
 class ScenarioIn(Strict):
     name: str = Field(min_length=1, max_length=220)
@@ -119,11 +114,9 @@ class ScenarioIn(Strict):
             raise ValueError('Название сценария не может быть пустым')
         return normalized
 
-
 def canonical_hash(snapshot: dict) -> str:
     raw = json.dumps(snapshot, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(raw.encode('utf-8')).hexdigest()
-
 
 def create_app(*, database_url: str | None = None, secret: str | None = None,
                allow_setup: bool | None = None) -> FastAPI:
@@ -135,7 +128,6 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
         allow_setup = os.getenv('UDT_ALLOW_SETUP', 'false').lower() == 'true'
 
     engine, session_factory = connect(database_url)
-
     # В MVP таблицы создаются при старте; полноценные миграции БД не предусмотрены.
     # При старте службы PostgreSQL соединение может быть ещё недоступно.
     # Повторяем только ошибки соединения, не скрывая ошибки схемы или валидации.
@@ -148,8 +140,8 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
                 raise
             logging.warning('Подключение к БД ещё не готово (%s/12); повтор через 2 с', attempt)
             sleep(2)
-    app = FastAPI(title='UDT — Minimal API', version='0.9.3.2',
-                  description='Production graph → analysis → what-if comparison. Direction A only.')
+    app = FastAPI(title='UDT — API цифрового двойника', version='1.1.0',
+                  description='Производственный граф, анализ, сравнение сценариев и расширенное планирование.')
     origins = [origin.strip() for origin in os.getenv('UDT_CORS_ORIGINS', '').split(',') if origin.strip()]
     if origins:
         app.add_middleware(CORSMiddleware, allow_origins=origins,
@@ -218,7 +210,6 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
                 'overrides': row.overrides, 'cost_overrides': row.cost_overrides}
 
     def validate_scenario(db: Session, model: ProductionModel, overrides: list[Override], sid: str):
-        
         # Проверяем существование целей изменений и запрещаем дубли одного параметра.
         try:
             apply_scenario(graph_of(model), CoreScenario(
@@ -235,7 +226,7 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
 
     @app.get('/health')
     def health():
-        return {'status': 'ok', 'version': '0.9.3.2'}
+        return {'status': 'ok', 'version': '1.1.0'}
 
     @app.post('/api/auth/setup', status_code=201)
     def setup(body: SetupIn, db: DB):
@@ -324,10 +315,10 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
 
     @app.delete('/api/models/{model_id}', status_code=204)
     def delete_model_family(model_id: str, body: ModelDeleteConfirmation, db: DB, user: WHO):
-        """Permanently delete a model and ALL its versions, scenarios, and runs.
+        """Удаляет модель, все её версии, сценарии и расчёты без возможности восстановления.
 
-        There is intentionally no archive/soft-delete feature in this MVP.
-        Only an administrator can perform this destructive operation.
+        В текущем приложении нет архива или мягкого удаления.
+        Выполнить операцию может только администратор.
         """
         if user.role != 'administrator':
             raise HTTPException(403, 'Only administrator can delete models')
@@ -338,7 +329,6 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
             ProductionModel.family_id == selected.family_id)).all()
         if not ids:
             raise HTTPException(404, 'Model family not found')
-        
         # Удаляем расчёты, сценарии и версии в порядке внешних ключей одной транзакцией.
         db.execute(delete(Calculation).where(Calculation.model_id.in_(ids)))
         db.execute(delete(Scenario).where(Scenario.model_id.in_(ids)))
@@ -426,7 +416,6 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
                                cost_overrides=cost_overrides)
         except (ValueError, ScenarioError) as exc:
             raise HTTPException(422, str(exc)) from exc
-        
         # Сохраняем все входные данные и версию алгоритма для воспроизводимости расчёта.
         # При этом сценарий не изменяет исходную опубликованную модель.
         snapshot = {'graph': row.graph, 'node_costs': row.node_costs,
@@ -470,5 +459,8 @@ def create_app(*, database_url: str | None = None, secret: str | None = None,
         if row is None:
             raise HTTPException(404, 'Calculation not found')
         return run_out(row)
+
+    # Новые маршруты используют существующую авторизацию, сессию и транзакции.
+    register_planning_routes(app, DB, WHO, save)
 
     return app

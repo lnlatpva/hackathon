@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { newId } from '../lib/id.js'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { VueFlow, Background, Controls, MiniMap, addEdge } from '@xyflow/vue'
@@ -144,7 +145,7 @@ function addResource() {
   if(!editable.value || !resourceName.value.trim())return
   try {
     const a=measuredSeconds(resourceSeconds.value,userSource())
-    const r:ResourcePool={id:`R-${crypto.randomUUID().slice(0,8)}`,name:resourceName.value.trim(),available_seconds:a}
+    const r:ResourcePool={id:`R-${newId().slice(0,8)}`,name:resourceName.value.trim(),available_seconds:a}
     graph.value={...graph.value,resources:[...graph.value.resources,r]}
     resourceName.value='';resourceSeconds.value='';success.value='Ресурс добавлен в черновик'
   }catch(e){message(e)}

@@ -1,4 +1,5 @@
-"""Детерминированное вычислительное ядро UDT, способное работать без FastAPI и PostgreSQL."""
+"""Детерминированное расчётное ядро UDT, работающее без FastAPI и PostgreSQL."""
+
 from .contracts import (Amount, Analysis, Bottleneck, CapacityReport, Edge, GraphCheck,
                         Metric, Model, Node, Override, RawStandard, ResourcePool,
                         ResourceUse, ResultKind, ResultStatus, Scenario, ScenarioComparison,

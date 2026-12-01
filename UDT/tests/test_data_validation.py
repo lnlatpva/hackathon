@@ -1,27 +1,22 @@
 """Негативные проверки пользовательского ввода: сервер не доверяет HTML-формам."""
+
 from copy import deepcopy
-
 import pytest
-
 
 SRC = {'kind': 'synthetic_test_fixture', 'reference': 'fixture:validation', 'confirmed': True}
 
-
 def amount(value, unit='s', source=None):
     return {'value': str(value), 'unit': unit, 'source': source or SRC}
-
 
 @pytest.mark.parametrize('name', [' ', '  \t  ', '\n'])
 def test_model_name_cannot_be_only_whitespace(client, admin, name):
     response = client.post('/api/models', headers=admin, json={'name': name})
     assert response.status_code == 422
 
-
 def test_model_name_is_trimmed(client, admin):
     response = client.post('/api/models', headers=admin, json={'name': '  Модель A  '})
     assert response.status_code == 201, response.text
     assert response.json()['name'] == 'Модель A'
-
 
 def test_invalid_user_login_rejected(client, admin):
     for login in ['  ', 'a b c', 'a@b', 'a/b']:
@@ -29,20 +24,17 @@ def test_invalid_user_login_rejected(client, admin):
             'login': login, 'password': 'LongPassword123!', 'role': 'observer'})
         assert response.status_code == 422, (login, response.text)
 
-
 def test_model_rejects_missing_source_reference(client, admin, example):
     graph = deepcopy(example)
     graph['nodes'][0]['processing_seconds']['source']['reference'] = '   '
     response = client.post('/api/models', headers=admin, json={'name': 'Test', 'graph': graph})
     assert response.status_code == 422
 
-
 def test_wrong_time_unit_rejected(client, admin, example):
     graph = deepcopy(example)
     graph['nodes'][0]['processing_seconds']['unit'] = 'min'
     response = client.post('/api/models', headers=admin, json={'name': 'Test', 'graph': graph})
     assert response.status_code == 422
-
 
 @pytest.mark.parametrize('facts', [
     {'available_seconds': amount(1200, 'min')},

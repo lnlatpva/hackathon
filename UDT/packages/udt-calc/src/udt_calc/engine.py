@@ -1,9 +1,9 @@
-"""Ограничения пропускной способности детерминированного графа, анализ предшествования, правила выявления узких мест."""
+"""Расчёт границ мощности графа, анализ предшествования и правила поиска узких мест."""
+
 from __future__ import annotations
 from collections import defaultdict
 from decimal import Decimal
 import networkx as nx
-
 from .contracts import (
     Analysis, Amount, Bottleneck, CapacityReport, Constraint, GraphCheck,
     Metric, Model, PathReport, ResultKind, ResultStatus,
@@ -11,16 +11,16 @@ from .contracts import (
 from .graph import validate_graph, material_dag, contributing_nodes
 from .metrics import D, _unavailable, _result
 
-
 def _seconds(sample: Amount | None) -> bool:
     return sample is not None and sample.unit == "s"
 
-
 def capacity_analysis(model: Model, check: GraphCheck | None = None) -> CapacityReport:
+    """Оценивает верхнюю границу мощности по операциям и общим ресурсам."""
     check = check or validate_graph(model)
     if not check.valid:
         return CapacityReport(status=ResultStatus.UNAVAILABLE, known_upper_bound=None, complete=False,
                               constraints=(), missing=tuple(i.message for i in check.issues if i.blocking))
+    # В расчёте участвуют только операции, необходимые для целевого изделия.
     relevant = contributing_nodes(model)
     nodes = {n.id: n for n in model.nodes if n.id in relevant}
     missing: list[str] = []
@@ -82,17 +82,16 @@ def capacity_analysis(model: Model, check: GraphCheck | None = None) -> Capacity
     for n in active:
         if n.id not in {u.node_id for u in model.resource_uses}:
             assumptions.append(f"node {n.id}: no explicit resource assignment; stage-channel capacity is an optimistic bound")
+    # Вся цепочка не может быть производительнее самого слабого ограничения.
     known = min((c.finished_equivalent_capacity for c in constraints), default=None)
     return CapacityReport(status=ResultStatus.ESTIMATED if not missing else ResultStatus.UNAVAILABLE,
                           known_upper_bound=known, complete=not missing, constraints=tuple(constraints),
                           missing=tuple(missing), assumptions=tuple(dict.fromkeys(assumptions)))
 
-
 def _parallel_pairs(g: nx.DiGraph, ids: set[str]) -> list[tuple[str, str]]:
     arr = sorted(ids)
     return [(a, b) for i, a in enumerate(arr) for b in arr[i+1:]
             if not nx.has_path(g, a, b) and not nx.has_path(g, b, a)]
-
 
 def critical_path(model: Model, check: GraphCheck | None = None,
                   *, optimistic_if_resource_conflict: bool = False) -> PathReport:
@@ -102,6 +101,7 @@ def critical_path(model: Model, check: GraphCheck | None = None,
     if model.target_id is None:
         return PathReport(metric=_unavailable("first_unit_lead_seconds", "target_id required"))
     graph = material_dag(model)
+    # В расчёте участвуют только операции, необходимые для целевого изделия.
     relevant = contributing_nodes(model)
     nodes = {n.id: n for n in model.nodes if n.id in relevant}
     relevant_edges = [e for e in model.edges if e.kind == "material"
@@ -134,6 +134,7 @@ def critical_path(model: Model, check: GraphCheck | None = None,
     if (conflict or unknown) and not optimistic_if_resource_conflict:
         msg = "parallel branches share a resource; scheduling required" if conflict else "parallel resource independence not confirmed"
         return PathReport(metric=_unavailable("first_unit_lead_seconds", msg))
+    # Для сборки ждём самую позднюю обязательную ветвь, а не суммируем параллельные работы.
     predecessors = defaultdict(list)
     for e in relevant_edges:
         predecessors[e.target_id].append(e)
@@ -160,10 +161,10 @@ def critical_path(model: Model, check: GraphCheck | None = None,
                      force_estimate=True, reasons=assumptions)
     return PathReport(metric=metric, critical_nodes=path[model.target_id], assumptions=tuple(assumptions))
 
-
 def detect_bottlenecks(model: Model, capacity: CapacityReport, *,
                        takt_seconds: Amount | None = None,
                        demand: int | None = None) -> tuple[Bottleneck, ...]:
+    # Сохраняем все равные минимальные ограничения, а также превышение такта.
     found: list[Bottleneck] = []
     if capacity.complete and capacity.known_upper_bound is not None:
         minimum = capacity.known_upper_bound
@@ -196,9 +197,9 @@ def detect_bottlenecks(model: Model, capacity: CapacityReport, *,
                                         threshold_value=D(demand)))
     return tuple(found)
 
-
 def analyze(model: Model, *, takt_seconds: Amount | None = None,
             demand: int | None = None, optimistic_lead_time: bool = False) -> Analysis:
+    # Порядок анализа: структура, мощность, время прохождения, затем узкие места.
     graph = validate_graph(model)
     cap = capacity_analysis(model, graph)
     lead = critical_path(model, graph, optimistic_if_resource_conflict=optimistic_lead_time)

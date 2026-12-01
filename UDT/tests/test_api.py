@@ -1,8 +1,7 @@
 from uuid import UUID
-
 from fastapi.testclient import TestClient
-
 from app.main import canonical_hash, create_app
+
 def credentials(client, admin, name, role):
     created = client.post('/api/users', json={'login':name,'password':'LongPassword123!','role':role}, headers=admin)
     assert created.status_code == 201, created.text
@@ -10,31 +9,25 @@ def credentials(client, admin, name, role):
     assert login.status_code == 200
     return {'Authorization':'Bearer ' + login.json()['access_token']}
 
-
 def scenario_data():
     return {'name': 'What if B=15 s', 'overrides':[{'target_type':'node','target_id':'B',
         'field':'processing_seconds','new_value':'15',
         'reason':'synthetic_test_fixture; not factory measurements'}]}
-
 
 def calc_request():
     source={'kind':'synthetic_test_fixture','reference':'fixture:shift','confirmed':True}
     return {'facts':{'available_seconds':{'value':'1200','unit':'s','source':source},
                      'demand':{'value':10,'source':source}}}
 
-
 def test_health(client):
     assert client.get('/health').json()['status'] == 'ok'
-
 
 def test_auth_required(client):
     assert client.get('/api/models').status_code == 401
 
-
 def test_one_time_setup(client, admin):
     again=client.post('/api/auth/setup', json={'login':'admin2','password':'LongPassword123!'})
     assert again.status_code == 409
-
 
 def test_setup_disabled():
     from app.main import create_app
@@ -42,24 +35,19 @@ def test_setup_disabled():
     with TestClient(create_app(database_url='sqlite:///:memory:',secret='another-long-secret-1234567890987',allow_setup=False)) as c:
         assert c.post('/api/auth/setup', json={'login':'admin','password':'LongPassword123!'}).status_code == 404
 
-
 def test_bad_login(client, admin):
     assert client.post('/api/auth/login', json={'login':'admin','password':'wrong'}).status_code == 401
 
-
 def test_admin_me(client, admin):
     assert client.get('/api/auth/me',headers=admin).json()['role']=='administrator'
-
 
 def test_admin_adds_users(client, admin):
     m=credentials(client,admin,'manager','manager')
     assert client.get('/api/auth/me',headers=m).json()['role']=='manager'
 
-
 def test_non_admin_cannot_add_users(client, admin):
     tech=credentials(client,admin,'tech','technologist')
     assert client.post('/api/users',json={'login':'new','password':'LongPassword123!','role':'observer'},headers=tech).status_code == 403
-
 
 def test_model_crud_and_draft(client, admin):
     r=client.post('/api/models',json={'name':'Draft'},headers=admin)
@@ -69,14 +57,12 @@ def test_model_crud_and_draft(client, admin):
     assert client.get('/api/models',headers=admin).json()[0]['id']==obj['id']
     assert client.post(f"/api/models/{obj['id']}/publish",headers=admin).status_code == 422
 
-
 def test_publish_and_immutable(client, admin, example, published):
     row=client.get(f'/api/models/{published}',headers=admin).json()
     assert row['status']=='published'
     r=client.put(f'/api/models/{published}',headers=admin,
         json={'name':'Edit','state_type':'current','expected_revision':row['revision'],'graph':example})
     assert r.status_code == 409
-
 
 def test_revision_check(client, admin, example):
     mid=client.post('/api/models',json={'name':'Draft'},headers=admin).json()['id']
@@ -85,14 +71,12 @@ def test_revision_check(client, admin, example):
     payload['expected_revision']=1
     assert client.put(f'/api/models/{mid}',json=payload,headers=admin).json()['revision']==2
 
-
 def test_clone_version(client, admin, published):
     a=client.post(f'/api/models/{published}/versions',headers=admin)
     assert a.status_code==201
     assert a.json()['version']==2 and a.json()['status']=='draft'
     assert a.json()['graph']['id']==a.json()['id']
     assert len(client.get(f'/api/models/{published}/versions',headers=admin).json())==2
-
 
 def test_roles(client, admin, published, example):
     manager=credentials(client,admin,'manager','manager')
@@ -102,37 +86,31 @@ def test_roles(client, admin, published, example):
     assert client.post(f'/api/models/{published}/calculate',json={},headers=observer).status_code==403
     assert client.post(f'/api/models/{published}/calculate',json={},headers=manager).status_code==201
 
-
 def test_scenario_create(client, admin, published):
     result=client.post(f'/api/models/{published}/scenarios',json=scenario_data(),headers=admin)
     assert result.status_code==201,result.text
     assert result.json()['overrides'][0]['target_id']=='B'
     assert len(client.get(f'/api/models/{published}/scenarios',headers=admin).json())==1
 
-
 def test_scenario_not_on_draft(client, admin):
     mid=client.post('/api/models',json={'name':'Draft'},headers=admin).json()['id']
     assert client.post(f'/api/models/{mid}/scenarios',json=scenario_data(),headers=admin).status_code==409
-
 
 def test_scenario_invalid_target(client, admin, published):
     bad=scenario_data()
     bad['overrides'][0]['target_id']='no-such-node'
     assert client.post(f'/api/models/{published}/scenarios',json=bad,headers=admin).status_code==422
 
-
 def test_scenario_invalid_value(client, admin, published):
     bad=scenario_data()
     bad['overrides'][0]['new_value']='-4'
     assert client.post(f'/api/models/{published}/scenarios',json=bad,headers=admin).status_code==422
-
 
 def test_takt_calc(client, admin, published):
     r=client.post(f'/api/models/{published}/calculate',json=calc_request(),headers=admin)
     assert r.status_code==201,r.text
     k=r.json()['result']['metrics']['takt_seconds_per_finished']
     assert k['value']=='120' and k['unit']=='s/finished'
-
 
 def test_capacity_and_parallel_graph(client, admin, published):
     r=client.post(f'/api/models/{published}/calculate',json={},headers=admin)
@@ -141,7 +119,6 @@ def test_capacity_and_parallel_graph(client, admin, published):
     assert result['metrics']['capacity_upper_bound']['value']=='40'
     assert result['metrics']['first_unit_lead_seconds']['value']=='40'
     assert result['metrics']['actual_utilization_percent']['value'] is None
-
 
 def test_scenario_change_does_not_mutate_base(client, admin, published):
     orig=client.get(f'/api/models/{published}',headers=admin).json()['graph']
@@ -152,13 +129,11 @@ def test_scenario_change_does_not_mutate_base(client, admin, published):
     assert client.get(f'/api/models/{published}',headers=admin).json()['graph']==orig
     assert r.json()['result']['baseline_analysis'] is not None
 
-
 def test_missing_facts_are_null(client, admin, published):
     run=client.post(f'/api/models/{published}/calculate',json={},headers=admin).json()
     assert run['result']['metrics']['cost_per_accepted_unit']['value'] is None
     assert run['result']['metrics']['cost_per_accepted_unit']['status']=='unavailable'
     assert run['result']['metrics']['takt_seconds_per_finished']['value'] is None
-
 
 def test_quality_and_finance(client, admin, published):
     source={'kind':'synthetic_test_fixture','reference':'fixture:finance','confirmed':True}
@@ -171,7 +146,6 @@ def test_quality_and_finance(client, admin, published):
     assert float(m['customer_quality_percent']['value'])==80.0
     assert m['profit']['value']=='-433'
 
-
 def test_run_history_immutable(client, admin, published):
     first=client.post(f'/api/models/{published}/calculate',json={},headers=admin).json()
     second=client.post(f'/api/models/{published}/calculate',json=calc_request(),headers=admin).json()
@@ -180,7 +154,6 @@ def test_run_history_immutable(client, admin, published):
     assert first['input_hash'] != second['input_hash']
     assert client.get(f"/api/runs/{first['id']}",headers=admin).json()['input_hash']==first['input_hash']
     assert client.put(f"/api/runs/{first['id']}",headers=admin,json={}).status_code==405
-
 
 def test_scenario_edit_preserves_old_run(client,admin,published):
     sid=client.post(f'/api/models/{published}/scenarios',json=scenario_data(),headers=admin).json()['id']
@@ -192,18 +165,14 @@ def test_scenario_edit_preserves_old_run(client,admin,published):
     assert old['input_hash'] != new['input_hash']
     assert client.get(f"/api/runs/{old['id']}",headers=admin).json()['input_hash']==old['input_hash']
 
-
 def test_unknown_model(client,admin):
     assert client.get('/api/models/does-not-exist',headers=admin).status_code==404
-
 
 def test_strict_schema(client,admin):
     assert client.post('/api/models',headers=admin,json={'name':'X','unexpected':1}).status_code==422
 
-
 def test_hash_order_independent():
     assert canonical_hash({'a':1,'b':[3,4]})==canonical_hash({'b':[3,4],'a':1})
-
 
 def test_pgddl_compiles():
     from sqlalchemy.schema import CreateTable
@@ -215,7 +184,6 @@ def test_pgddl_compiles():
         if table.name=='models':
             assert 'JSONB' in sql
 
-
 def test_cycle_rejected_on_publish(client, admin, example):
     example['edges'].append({'id':'C-A','source_id':'C','target_id':'A',
                              'kind':'material','verification':'confirmed'})
@@ -223,7 +191,6 @@ def test_cycle_rejected_on_publish(client, admin, example):
     r=client.post(f'/api/models/{mid}/publish',headers=admin)
     assert r.status_code == 422
     assert 'GRAPH_CYCLE' in r.text
-
 
 def test_node_costs_and_cost_scenario(client, admin, example):
     source={'kind':'synthetic_test_fixture','reference':'fixture:node_costs','confirmed':True}
@@ -244,7 +211,6 @@ def test_node_costs_and_cost_scenario(client, admin, example):
     persisted=client.get(f'/api/models/{mid}',headers=admin).json()['node_costs']
     assert {k:v['value'] for k,v in persisted.items()} == {'A':'10','B':'20','C':'30'}
 
-
 def test_partial_node_costs_unavailable(client, admin, example):
     source={'kind':'synthetic_test_fixture','reference':'fixture:partial','confirmed':True}
     r=client.post('/api/models',json={'name':'Partial','graph':example,
@@ -254,13 +220,11 @@ def test_partial_node_costs_unavailable(client, admin, example):
     assert output['result']['metrics']['cost_per_finished_from_nodes']['status']=='unavailable'
     assert output['result']['metrics']['cost_per_finished_from_nodes']['value'] is None
 
-
 def test_node_cost_invalid_target(client, admin, example):
     source={'kind':'synthetic_test_fixture','reference':'fixture:badcost','confirmed':True}
     r=client.post('/api/models',json={'name':'Bad','graph':example,
         'node_costs':{'MISSING':{'value':'10','unit':'RUB/output','source':source}}},headers=admin)
     assert r.status_code == 422
-
 
 def test_factory_fixture_retains_unknowns():
     import json
@@ -269,7 +233,6 @@ def test_factory_fixture_retains_unknowns():
     assert data['operation_8']['sum_of_raw_values']==171
     assert data['operation_8']['actual_cycle_seconds'] is None
     assert data['shift']['available_production_seconds'] is None
-
 
 def test_cors_allows_configured_frontend(monkeypatch):
     from fastapi.testclient import TestClient
@@ -286,7 +249,6 @@ def test_cors_allows_configured_frontend(monkeypatch):
         assert r.status_code == 200
         assert r.headers['access-control-allow-origin'] == 'http://localhost:5173'
 
-
 def test_cors_denies_unconfigured_frontend(monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import create_app
@@ -301,15 +263,14 @@ def test_cors_denies_unconfigured_frontend(monkeypatch):
         assert r.status_code == 400
         assert 'access-control-allow-origin' not in r.headers
 
-
 def test_delete_family_removes_all_versions_and_dependent_data(client, admin, published):
-    """Administrator explicitly deletes the ENTIRE family, including its history."""
+    """Администратор явно удаляет всё семейство модели вместе с историей."""
     extra = client.post(f'/api/models/{published}/versions', headers=admin).json()
     sid = client.post(f'/api/models/{published}/scenarios', json=scenario_data(), headers=admin).json()['id']
     run = client.post(f'/api/scenarios/{sid}/calculate', json={}, headers=admin).json()['id']
     another = client.post('/api/models', json={'name':'Unrelated'}, headers=admin).json()['id']
 
-    # A bad confirmation must not remove anything.
+    # Неверное подтверждение не должно удалять данные.
     wrong = client.request('DELETE', f'/api/models/{published}', json={'confirm_name':'wrong'}, headers=admin)
     assert wrong.status_code == 422
     assert len(client.get(f'/api/models/{published}/versions', headers=admin).json()) == 2
@@ -323,7 +284,6 @@ def test_delete_family_removes_all_versions_and_dependent_data(client, admin, pu
     assert client.get(f'/api/runs/{run}', headers=admin).status_code == 404
     assert client.get(f'/api/models/{another}', headers=admin).status_code == 200
 
-
 def test_delete_model_requires_administrator_and_confirmation(client, admin, published):
     tech = credentials(client, admin, 'tech_delete', 'technologist')
     observer = credentials(client, admin, 'observer_delete', 'observer')
@@ -333,7 +293,6 @@ def test_delete_model_requires_administrator_and_confirmation(client, admin, pub
         assert res.status_code == 403
     assert client.request('DELETE', f'/api/models/{published}', headers=admin).status_code == 422
     assert client.get(f'/api/models/{published}', headers=admin).status_code == 200
-
 
 def test_scenario_can_override_resource_work_without_mutating_base(client, admin, example):
     source = {'kind':'synthetic_test_fixture','reference':'fixture:resource','confirmed':True}
@@ -362,9 +321,8 @@ def test_scenario_can_override_resource_work_without_mutating_base(client, admin
     assert base['nodes'][1]['processing_seconds']['value']=='30'
     assert out.json()['input_snapshot']['overrides'][1]['target_type'] == 'resource_use'
 
-
 def test_existing_scenario_can_add_resource_override_by_put(client, admin, example):
-    """The UI can upgrade an existing 'duration only' scenario without a new model version."""
+    """Интерфейс может расширить существующий сценарий времени без создания новой версии модели."""
     src={'kind':'synthetic_test_fixture','reference':'fixture:ui-workflow','confirmed':True}
     example['resources']=[{'id':'R-B','name':'Operator B','available_seconds':{'value':'1200','unit':'s','source':src}}]
     example['resource_uses']=[{'node_id':'B','resource_id':'R-B',
@@ -383,7 +341,6 @@ def test_existing_scenario_can_add_resource_override_by_put(client, admin, examp
     new=client.post(f'/api/scenarios/{sid}/calculate',json={},headers=admin).json()
     assert float(new['result']['analysis']['capacity']['known_upper_bound'])==60
     assert client.get(f"/api/runs/{old['id']}",headers=admin).json()['input_hash']==old['input_hash']
-
 
 def test_postgresql_keeps_models_scenarios_and_runs_after_restart(postgresql_url, example):
     secret = 'udt-postgresql-integration-test-secret'

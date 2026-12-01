@@ -6,7 +6,6 @@ from udt_calc import (Amount, Edge, Model, Node, ResourcePool, ResourceUse, Scen
                       capacity_analysis, compare_scenario, apply_scenario, ScenarioError,
                       takt, actual_utilization, availability, downtime_rate, value_added_share)
 
-
 def test_source_status_preserved(amount):
     a = amount(1200, kind=SourceKind.MEASURED, reference="observed:shift1")
     b = amount(600, kind=SourceKind.MEASURED, reference="observed:shift1:busy")
@@ -14,12 +13,10 @@ def test_source_status_preserved(amount):
     assert r.kind == ResultKind.OBSERVED and r.status == ResultStatus.CALCULATED
     assert "observed:shift1" in r.sources
 
-
 def test_no_zero_substitution_for_missing_edge_wait(parallel_model):
     new_edge = parallel_model.edges[1].model_copy(update={"waiting_seconds": None})
     m = parallel_model.model_copy(update={"edges": [parallel_model.edges[0], new_edge]})
     assert critical_path(m).metric.status == ResultStatus.UNAVAILABLE
-
 
 def test_unverified_edge_does_not_fake_confirmed(parallel_model):
     edge = parallel_model.edges[0].model_copy(update={"verification": "unresolved"})
@@ -27,13 +24,11 @@ def test_unverified_edge_does_not_fake_confirmed(parallel_model):
     assert critical_path(m).metric.status == ResultStatus.UNAVAILABLE
     assert any(i.code == "UNVERIFIED_LINK" for i in validate_graph(m).issues)
 
-
 def test_inferred_edge_keeps_estimated_status(parallel_model):
     edge = parallel_model.edges[0].model_copy(update={"verification": "inferred"})
     m = parallel_model.model_copy(update={"edges": [edge, parallel_model.edges[1]]})
     assert critical_path(m).metric.status == ResultStatus.ESTIMATED
     assert "inferred" in " ".join(critical_path(m).assumptions)
-
 
 def test_information_cycle_does_not_invalidate_material_dag(parallel_model):
     e = Edge(id="info", source_id="C", target_id="A", kind="information")
@@ -41,24 +36,20 @@ def test_information_cycle_does_not_invalidate_material_dag(parallel_model):
     assert validate_graph(m).valid
     assert critical_path(m).metric.value == 40
 
-
 def test_unknown_node_rejected(parallel_model):
     e = Edge(id="invalid", source_id="XYZ", target_id="A")
     m = parallel_model.model_copy(update={"edges": parallel_model.edges + (e,)})
     assert not validate_graph(m).valid
-
 
 def test_bad_batch_override_rejected(parallel_model):
     scenario = Scenario(id="s", base_model_id=parallel_model.id,
                         overrides=[Override(target_type="node", target_id="A", field="batch_size", new_value=Decimal("1.5"), reason="bad test")])
     with pytest.raises(ScenarioError): apply_scenario(parallel_model, scenario)
 
-
 def test_scenario_wrong_target_type_rejected(parallel_model):
     scenario = Scenario(id="s", base_model_id=parallel_model.id,
                         overrides=[Override(target_type="edge", target_id="A-C", field="parallel_channels", new_value=2, reason="bad test")])
     with pytest.raises(ScenarioError): apply_scenario(parallel_model, scenario)
-
 
 def test_resource_use_missing_data_avoids_complete_capacity(parallel_model, amount):
     m = parallel_model.model_copy(update={
@@ -67,9 +58,8 @@ def test_resource_use_missing_data_avoids_complete_capacity(parallel_model, amou
     })
     r = capacity_analysis(m)
     assert r.status == ResultStatus.UNAVAILABLE
-    assert r.known_upper_bound == 40  # known stage-only bound remains valid as bound
+    assert r.known_upper_bound == 40  # Известная граница отдельного этапа остаётся верхней оценкой.
     assert any("resource R/A" in t for t in r.missing)
-
 
 def test_resource_capacity_requirement_detected(parallel_model, amount):
     r = ResourcePool(id="R", name="R", available_seconds=amount(1200))
@@ -79,19 +69,15 @@ def test_resource_capacity_requirement_detected(parallel_model, amount):
     bot = [b for b in __import__('udt_calc').analyze(m, demand=30).bottlenecks if b.code == "BOT-04"]
     assert len(bot) == 1 and bot[0].owner_id == "R" and bot[0].threshold_value == 30
 
-
 def test_measured_busy_cannot_exceed_available(amount):
     with pytest.raises(ValueError): actual_utilization(amount(11), amount(10))
-
 
 def test_downtime_not_confused_with_availability(amount):
     assert downtime_rate(amount(2), amount(10)).value == 20
     assert availability(amount(2), amount(10)).value == 80
 
-
 def test_value_added_exceeds_total_invalid(amount):
     with pytest.raises(ValueError): value_added_share(amount(11), amount(10))
-
 
 def test_scenario_compare_delta(parallel_model):
     s = Scenario(id="s", base_model_id=parallel_model.id,
@@ -100,7 +86,6 @@ def test_scenario_compare_delta(parallel_model):
     assert c.baseline.capacity.known_upper_bound == 40
     assert c.projected.capacity.known_upper_bound == 60
     assert c.capacity_delta == 20
-
 
 def test_fastapi_router_smoke(parallel_model):
     try:
@@ -115,7 +100,6 @@ def test_fastapi_router_smoke(parallel_model):
     assert response.status_code == 200
     assert response.json()["graph"]["valid"] is True
 
-
 def test_calc_026_real_scenario_metric_comparison_rejects_period_and_unit(amount):
     from udt_calc import compare_metrics, Metric, ResultKind
     def result(value, unit="s", period="shift-1", method="v1"):
@@ -125,7 +109,6 @@ def test_calc_026_real_scenario_metric_comparison_rejects_period_and_unit(amount
     assert compare_metrics(result(20), result(10, unit="min")).status == ResultStatus.UNAVAILABLE
     assert compare_metrics(result(20), result(10, method="v2")).status == ResultStatus.UNAVAILABLE
     assert compare_metrics(result(20), result(10)).value == -10
-
 
 def test_original_frozen_model_sequence_cannot_be_mutated(parallel_model):
     with pytest.raises((AttributeError, TypeError)):

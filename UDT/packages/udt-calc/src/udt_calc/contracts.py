@@ -1,18 +1,14 @@
-"""Строго типизированные контракты. 
-Отсутствующие показания [данных/метрик] передаются как None, а не как неявный ноль
-"""
-from __future__ import annotations
+"""Типизированные контракты. Неизвестные измерения передаются как None, а не как неявный ноль."""
 
+from __future__ import annotations
 from decimal import Decimal
 from enum import Enum
 from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-
+# Неизменяемые контракты защищают исходную модель при сравнении сценариев.
 class FrozenModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
-
 
 class SourceKind(str, Enum):
     MEASURED = "measured"
@@ -21,14 +17,12 @@ class SourceKind(str, Enum):
     SYNTHETIC_SCENARIO = "synthetic_scenario"
     DOCUMENT = "document"
     DERIVED = "derived"
-    USER_INPUT = "user_input"  # provenance for manually entered, unverified values
-
+    USER_INPUT = "user_input"  # Источник ручного ввода, не прошедшего подтверждение.
 
 class ResultStatus(str, Enum):
     CALCULATED = "calculated"
     ESTIMATED = "estimated"
     UNAVAILABLE = "unavailable"
-
 
 class ResultKind(str, Enum):
     OBSERVED = "observed"
@@ -36,7 +30,6 @@ class ResultKind(str, Enum):
     PROJECTED = "projected"
     ESTIMATED = "estimated"
     UNKNOWN = "unknown"
-
 
 class Source(FrozenModel):
     kind: SourceKind
@@ -53,7 +46,7 @@ class Source(FrozenModel):
             raise ValueError('Укажите источник исходного значения')
         return normalized
 
-
+# Каждое измерение хранит значение, единицу и ссылку на источник.
 class Amount(FrozenModel):
     value: Decimal = Field(ge=0)
     unit: str = Field(min_length=1, max_length=64)
@@ -74,7 +67,6 @@ class Amount(FrozenModel):
             raise ValueError("measurement must be finite")
         return v
 
-
 class RawStandard(FrozenModel):
     value: Decimal = Field(ge=0)
     unit: str | None = None  # None означает, что в первоисточнике единица не задана.
@@ -87,16 +79,15 @@ class RawStandard(FrozenModel):
             raise ValueError('Норматив должен быть конечным числом')
         return value
 
-
 class Node(FrozenModel):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
     kind: Literal["operation", "inspection", "transport", "storage", "source", "sink"] = "operation"
-    processing_seconds: Amount | None = None  # time for an entire batch; also first batch latency
+    processing_seconds: Amount | None = None  # Время обработки всей партии и задержка до её первого завершения.
     batch_size: int | None = Field(default=None, gt=0)
     units_per_finished: Decimal | None = Field(default=None, gt=0)
     parallel_channels: int | None = Field(default=None, gt=0)
-    available_seconds: Amount | None = None  # per channel, unless modeled as a shared ResourcePool
+    available_seconds: Amount | None = None  # Фонд времени одного канала, если общий ресурс не задан отдельно.
     output_item: str | None = None
 
     @model_validator(mode='after')
@@ -114,7 +105,6 @@ class Node(FrozenModel):
         if v is not None and not v.is_finite():
             raise ValueError("ratio must be finite")
         return v
-
 
 class Edge(FrozenModel):
     id: str = Field(min_length=1)
@@ -135,7 +125,6 @@ class Edge(FrozenModel):
                 raise ValueError(f'{name}: ожидаются секунды (s)')
         return self
 
-
 class ResourcePool(FrozenModel):
     id: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -147,7 +136,6 @@ class ResourcePool(FrozenModel):
         if value is not None and value.unit != 's':
             raise ValueError('Фонд ресурса должен задаваться в секундах (s)')
         return value
-
 
 class ResourceUse(FrozenModel):
     node_id: str = Field(min_length=1)
@@ -161,7 +149,6 @@ class ResourceUse(FrozenModel):
             raise ValueError('Занятость ресурса должна задаваться в секундах (s)')
         return value
 
-
 class Model(FrozenModel):
     id: str = Field(min_length=1)
     nodes: tuple[Node, ...]
@@ -170,7 +157,6 @@ class Model(FrozenModel):
     resource_uses: tuple[ResourceUse, ...] = ()
     target_id: str | None = None
     assume_independent_resources: bool = False
-
 
 class Metric(FrozenModel):
     code: str
@@ -192,26 +178,22 @@ class Metric(FrozenModel):
             raise ValueError("available metric requires value and unit")
         return self
 
-
 class Issue(FrozenModel):
     code: str
     message: str
     node_id: str | None = None
     blocking: bool = False
 
-
 class GraphCheck(FrozenModel):
     valid: bool
     issues: tuple[Issue, ...]
     order: tuple[str, ...] = ()
 
-
 class Constraint(FrozenModel):
     owner_type: Literal["operation", "resource"]
     owner_id: str
-    finished_equivalent_capacity: Decimal  # continuous upper bound, NOT actual finished units
+    finished_equivalent_capacity: Decimal  # Непрерывная верхняя граница, а не фактический выпуск.
     sources: tuple[str, ...] = ()
-
 
 class CapacityReport(FrozenModel):
     status: ResultStatus
@@ -221,12 +203,10 @@ class CapacityReport(FrozenModel):
     missing: tuple[str, ...] = ()
     assumptions: tuple[str, ...] = ()
 
-
 class PathReport(FrozenModel):
     metric: Metric
     critical_nodes: tuple[str, ...] = ()
     assumptions: tuple[str, ...] = ()
-
 
 class Bottleneck(FrozenModel):
     code: str
@@ -236,17 +216,15 @@ class Bottleneck(FrozenModel):
     calculated_value: Decimal
     threshold_value: Decimal | None = None
 
-
 class Analysis(FrozenModel):
     graph: GraphCheck
     capacity: CapacityReport
     lead_time: PathReport
     bottlenecks: tuple[Bottleneck, ...]
 
-
 class Override(FrozenModel):
     target_type: Literal["node", "edge", "resource", "resource_use"]
-    target_id: str  # for resource_use: "node_id::resource_id"
+    target_id: str  # Для назначения ресурса: "node_id::resource_id".
     field: Literal["processing_seconds", "batch_size", "units_per_finished", "parallel_channels", "available_seconds", "transit_seconds", "waiting_seconds", "work_seconds_per_output"]
     new_value: Decimal = Field(ge=0)
     reason: str = Field(min_length=1, max_length=500)
@@ -266,12 +244,10 @@ class Override(FrozenModel):
             raise ValueError("override must be finite")
         return v
 
-
 class Scenario(FrozenModel):
     id: str = Field(min_length=1)
     base_model_id: str = Field(min_length=1)
     overrides: tuple[Override, ...]
-
 
 class ScenarioComparison(FrozenModel):
     scenario_id: str

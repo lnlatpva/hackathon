@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "udt-calc"
 version = "0.6.1"
-description = "UDT deterministic manufacturing calculation kernel"
-readme = "README.md"
+description = "Детерминированное расчётное ядро производственных процессов UDT"
+readme = {text = "Расчётное ядро UDT: графовый анализ и универсальное аналитическое планирование. Полная документация находится в едином README.md в корне проекта.", content-type = "text/markdown"}
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.7,<3", "networkx>=3.2,<4"]
+dependencies = ["pydantic>=2.7,<3", "networkx>=3.2,<4", "scipy>=1.11,<2"]
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]

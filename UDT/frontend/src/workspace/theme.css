@@ -1,0 +1,37 @@
+/* Общая палитра: цвета обозначают назначение элемента, а не конкретный экран. */
+:root {
+  --udt-paper: #f4f6f9; --udt-surface: #fff; --udt-subtle: #f3f5f8;
+  --udt-ink: #202b3c; --udt-muted: #526176; --udt-line: #d7dce4; --udt-input: #b7c3d3;
+  --udt-accent: #2364d2; --udt-link: #1956b4; --udt-accent-hover: #194eae; --udt-selected: #e4edfc;
+  --udt-top: #12315b; --udt-top-text: #f0f5ff; --udt-top-muted: #c4d5ec; --udt-sidebar: #f3f5f8;
+  --udt-success: #196b47; --udt-success-bg: #eaf6ef; --udt-success-line: #b5dcc6;
+  --udt-danger: #a52e32; --udt-danger-bg: #fff0f0; --udt-danger-line: #efb8b8;
+  --udt-warn: #835514; --udt-warn-bg: #fff5e3; --udt-warn-line: #e8d1a3;
+  --udt-canvas: #f8fafd; --udt-dot: #cbd4e1; --udt-edge: #7188a8; --udt-node: #a8b8cd;
+  --udt-overlay: #14233e80; --udt-shadow: #14233e20;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --udt-paper: #161c27; --udt-surface: #1d2634; --udt-subtle: #242f40;
+  --udt-ink: #e2e8f0; --udt-muted: #a5b4c9; --udt-line: #344154; --udt-input: #52647e;
+  --udt-accent: #326bc2; --udt-link: #8cbdff; --udt-accent-hover: #285aab; --udt-selected: #243f63;
+  --udt-top: #101722; --udt-top-text: #f0f5ff; --udt-top-muted: #b9c9e0; --udt-sidebar: #1d2634;
+  --udt-success: #9cdbb4; --udt-success-bg: #19392e; --udt-success-line: #32634c;
+  --udt-danger: #ffb5b8; --udt-danger-bg: #49282e; --udt-danger-line: #85505a;
+  --udt-warn: #f0cb8e; --udt-warn-bg: #403522; --udt-warn-line: #78613b;
+  --udt-canvas: #111923; --udt-dot: #394658; --udt-edge: #8ba7ca; --udt-node: #52647e;
+  --udt-overlay: #070b13b0; --udt-shadow: #0005;
+  color-scheme: dark;
+}
+:root { background:var(--udt-paper); color:var(--udt-ink); font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+.theme-picker { display:inline-flex; align-items:center; gap:6px; color:inherit; font-size:12px; white-space:nowrap; }
+.theme-picker select { appearance:auto; color:inherit; border:1px solid var(--udt-input); background:var(--udt-surface); border-radius:4px; padding:5px 7px; font-size:12px; cursor:pointer; }
+.ws-top .theme-picker select { color:var(--udt-top-text); background:var(--udt-top); border-color:#6984a6; }
+.theme-picker option { background:var(--udt-surface); color:var(--udt-ink); }
+.theme-picker select:focus-visible { outline:2px solid var(--udt-link); outline-offset:2px; }
+
+:root { --ink:var(--udt-ink); --muted:var(--udt-muted); --primary:var(--udt-accent); --surface:var(--udt-surface); --line:var(--udt-line); }
+/* Нативные выпадающие списки и поле темы используют читаемые цвета. */
+:root[data-theme='dark'] .theme-picker select {color-scheme:dark;}
+:root[data-theme='light'] .theme-picker select {color-scheme:light;}
+.workspace .ws-top .theme-picker select {color-scheme:dark;}

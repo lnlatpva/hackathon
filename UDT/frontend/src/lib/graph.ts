@@ -1,3 +1,4 @@
+import { newId } from './id.js'
 import type { Amount, GraphEdge, GraphNode, NodeKind, ProductionGraph, Source } from '../api/types'
 
 export const NODE_KINDS: Record<NodeKind, string> = {
@@ -33,13 +34,13 @@ export function blankGraph(id = 'draft'): ProductionGraph {
   return { id, nodes: [], edges: [], resources: [], resource_uses: [], target_id: null, assume_independent_resources: false }
 }
 export function createNode(kind: NodeKind, index: number): GraphNode {
-  return { id: `N-${crypto.randomUUID().slice(0, 8)}`, name: `${NODE_KINDS[kind]} ${index + 1}`, kind,
+  return { id: `N-${newId().slice(0, 8)}`, name: `${NODE_KINDS[kind]} ${index + 1}`, kind,
     processing_seconds: null, batch_size: null, parallel_channels: null,
     units_per_finished: null, available_seconds: null, output_item: null }
 }
 export function createEdge(sourceId: string, targetId: string): GraphEdge {
   if (sourceId === targetId) throw new Error('Нельзя соединить узел сам с собой')
-  return { id: `E-${crypto.randomUUID().slice(0, 8)}`, source_id: sourceId, target_id: targetId,
+  return { id: `E-${newId().slice(0, 8)}`, source_id: sourceId, target_id: targetId,
     kind: 'material', verification: 'unresolved', transit_seconds: null, waiting_seconds: null }
 }
 export function graphProblems(graph: ProductionGraph): string[] {

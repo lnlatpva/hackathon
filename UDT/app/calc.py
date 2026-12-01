@@ -1,4 +1,5 @@
-"""Небольшой адаптер: сохранить независимо протестированное ядро udt-calc без изменений."""
+"""Адаптер API: связывает исходные данные приложения с независимым расчётным ядром."""
+
 from __future__ import annotations
 from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -14,15 +15,12 @@ from udt_calc.graph import contributing_nodes
 
 ALGORITHM_VERSION = 'udt-calc/0.6.1'
 
-
 class Strict(BaseModel):
     model_config = ConfigDict(extra='forbid')
-
 
 class Count(Strict):
     value: int = Field(ge=0)
     source: Source
-
 
 class Facts(Strict):
     available_seconds: Amount | None = None
@@ -65,7 +63,6 @@ class Facts(Strict):
                 raise ValueError(f'{left} и {right}: единицы измерения должны совпадать')
         return self
 
-
 class CalculationRequest(Strict):
     facts: Facts = Field(default_factory=Facts)
     takt_seconds: Amount | None = None
@@ -89,9 +86,8 @@ class CalculationRequest(Strict):
             raise ValueError('Ключ периода не может состоять из пробелов')
         return cleaned
 
-
 def node_cost_metric(model: Model, costs: dict[str, Amount], *, projected: bool) -> Metric:
-    """Estimated currency per finished product, only with full sourced node costs."""
+    """Оценка себестоимости готового изделия, если заданы стоимости всех нужных операций."""
     relevant = contributing_nodes(model)
     nodes = [n for n in model.nodes if n.id in relevant and n.kind in ('operation', 'inspection')]
     missing = [n.id for n in nodes if n.id not in costs or n.units_per_finished is None]
@@ -106,11 +102,10 @@ def node_cost_metric(model: Model, costs: dict[str, Amount], *, projected: bool)
         reasons=('sum of sourced per-output costs × number of outputs required per finished unit',),
         sources=tuple(sorted({costs[n.id].source.reference for n in nodes})))
 
-
 def calculate(model: Model, request: CalculationRequest, overrides: list[Override] | None = None,
               scenario_id: str | None = None, *, node_costs: dict[str, Amount] | None = None,
               cost_overrides: dict[str, Amount] | None = None) -> dict:
-    """Produces stored KPI statuses, graph analysis, and optional baseline comparison."""
+    """Формирует показатели, анализ графа и сравнение с базовой моделью для сохранения."""
     f = request.facts
     accepted = f.accepted.value if f.accepted is not None else None
     presented = f.presented.value if f.presented is not None else None
@@ -122,6 +117,8 @@ def calculate(model: Model, request: CalculationRequest, overrides: list[Overrid
             kind=SourceKind.DERIVED, reference='calc:takt', confirmed=False,
             note='Derived from sourced available time and demand'))
 
+    # Фактические показатели вычисляются отдельно от прогнозной мощности.
+    # Недостаток данных по одному KPI не блокирует остальные.
     metrics = {
         'takt_seconds_per_finished': derived_takt,
         'throughput_accepted_per_second': actual_throughput(accepted, f.period_seconds),
@@ -151,7 +148,6 @@ def calculate(model: Model, request: CalculationRequest, overrides: list[Overrid
             id=scenario_id or 'scenario', base_model_id=model.id, overrides=tuple(overrides)))
     analysis = analyze(active_model, takt_seconds=effective_takt, demand=demand,
                        optimistic_lead_time=request.optimistic_lead_time)
-    
     # Стоимость задаётся отдельными исходными данными, не выводится из длительности операции.
     baseline_cost = node_cost_metric(model, node_costs or {}, projected=False)
     costs = dict(node_costs or {})
@@ -169,11 +165,11 @@ def calculate(model: Model, request: CalculationRequest, overrides: list[Overrid
         if cap.complete and cap.known_upper_bound is not None
         else _unavailable('capacity_upper_bound', *(cap.missing or ('insufficient input data',)))
     )
-
     # Сохраняем идентификатор периода и версию метода для сопоставимых KPI.
     if request.period_key:
         metrics = {k: m.model_copy(update={'period_key': request.period_key,
                    'method_version': ALGORITHM_VERSION}) for k, m in metrics.items()}
+    # Сравниваем только полные оценки мощности; частичная граница не является прогнозом.
     base_cap = before.capacity.known_upper_bound if before.capacity.complete else None
     new_cap = cap.known_upper_bound if cap.complete else None
     return {

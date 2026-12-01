@@ -1,14 +1,11 @@
 """Проверяет работающие Uvicorn и Vite без изменения данных."""
 
 from argparse import ArgumentParser
-
 import httpx
-
 
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise RuntimeError(message)
-
 
 def check(backend: str, frontend: str) -> None:
     backend = backend.rstrip('/')
@@ -42,7 +39,6 @@ def check(backend: str, frontend: str) -> None:
         require(login.status_code == 401, 'Проверка чтения из БД через /api/auth/login не прошла')
         require(login.json()['detail'] == 'Invalid credentials', 'API не подтвердил проверку входа')
 
-
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--backend', default='http://127.0.0.1:8000')
@@ -54,7 +50,6 @@ def main() -> None:
     except (httpx.HTTPError, KeyError, ValueError, RuntimeError) as exc:
         parser.exit(1, f'Проверка запуска не прошла: {exc}\n')
     print('FastAPI, Vue, Swagger, прокси и чтение из БД работают.')
-
 
 if __name__ == '__main__':
     main()

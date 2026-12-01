@@ -2,16 +2,13 @@ import json
 import os
 from pathlib import Path
 from uuid import uuid4
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
-
 from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
-
 
 @pytest.fixture
 def postgresql_url():
@@ -37,13 +34,11 @@ def postgresql_url():
     finally:
         engine.dispose()
 
-
 @pytest.fixture
 def client():
     app = create_app(database_url='sqlite:///:memory:', secret='a-long-random-test-secret-1234567890', allow_setup=True)
     with TestClient(app) as c:
         yield c
-
 
 @pytest.fixture
 def admin(client):
@@ -51,11 +46,9 @@ def admin(client):
     assert res.status_code == 201, res.text
     return {'Authorization': 'Bearer ' + res.json()['access_token']}
 
-
 @pytest.fixture
 def example():
     return json.loads((ROOT / 'examples' / 'demo_graph.json').read_text())
-
 
 @pytest.fixture
 def published(client, admin, example):
@@ -64,7 +57,6 @@ def published(client, admin, example):
     mid = res.json()['id']
     assert client.post(f'/api/models/{mid}/publish', headers=admin).status_code == 200
     return mid
-
 
 def credentials(client, admin, name, role):
     created = client.post('/api/users', json={'login':name,'password':'LongPassword123!','role':role}, headers=admin)

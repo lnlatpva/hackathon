@@ -2,7 +2,6 @@ from decimal import Decimal
 import pytest
 from udt_calc import Amount, Source, SourceKind, Model, Node, Edge, ResourcePool, ResourceUse
 
-
 @pytest.fixture
 def amount():
     def make(value, unit="s", kind=SourceKind.SYNTHETIC_TEST, reference="test:synthetic", confirmed=True):
@@ -10,10 +9,9 @@ def amount():
                       source=Source(kind=kind, reference=reference, confirmed=confirmed))
     return make
 
-
 @pytest.fixture
 def parallel_model(amount):
-    # SYNTHETIC_TEST_FIXTURE: two independent branches feed the final assembly C.
+    # Синтетический тест: две независимые ветви сходятся на финальной сборке C.
     a = Node(id="A", name="branch A", processing_seconds=amount(20), batch_size=1,
              units_per_finished=Decimal(1), parallel_channels=1, available_seconds=amount(1200))
     b = Node(id="B", name="branch B", processing_seconds=amount(30), batch_size=1,

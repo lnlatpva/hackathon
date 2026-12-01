@@ -1,4 +1,5 @@
-"""Четыре таблицы для MVP хакатона одной организации; PostgreSQL/SQLite."""
+"""Модели БД UDT для одной организации. Поддерживаются PostgreSQL и SQLite."""
+
 from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -7,22 +8,17 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-
 def now():
     return datetime.now(timezone.utc)
-
 
 def uid():
     return str(uuid4())
 
-
 class Base(DeclarativeBase):
     pass
 
-
 # В PostgreSQL сохраняем JSONB; стандартный JSON используется в SQLite-тестах.
 Json = JSON().with_variant(JSONB(), 'postgresql')
-
 
 class User(Base):
     __tablename__ = 'users'
@@ -30,7 +26,6 @@ class User(Base):
     login: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default='observer')
-
 
 class ProductionModel(Base):
     __tablename__ = 'models'
@@ -48,7 +43,6 @@ class ProductionModel(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
 
-
 class Scenario(Base):
     __tablename__ = 'scenarios'
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
@@ -57,7 +51,6 @@ class Scenario(Base):
     overrides: Mapped[list] = mapped_column(Json, nullable=False)
     cost_overrides: Mapped[dict] = mapped_column(Json, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
-
 
 class Calculation(Base):
     __tablename__ = 'calculations'
@@ -69,7 +62,7 @@ class Calculation(Base):
     input_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, nullable=False)
 
-
+# Настраиваем подключение; SQLite используется в локальных тестах.
 def connect(url: str):
     opts = {'pool_pre_ping': True}
     if url.startswith('sqlite:'):
